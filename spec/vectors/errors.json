@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "description": "Failure taxonomy. See SPEC.md §6. `rcode` cases map a reply's RCODE to the reported status and, when the operation raises, to an error code. `conditions` cases cover failures that are not an RCODE.",
+  "rcode": [
+    { "id": "rcode-0", "rcode": 0, "status": "NOERROR", "error": null, "note": "Zero answers is NODATA — an empty successful response, never an error." },
+    { "id": "rcode-1", "rcode": 1, "status": "FORMERR", "error": "ResolverFailure" },
+    { "id": "rcode-2", "rcode": 2, "status": "SERVFAIL", "error": "ServFail" },
+    { "id": "rcode-3", "rcode": 3, "status": "NXDOMAIN", "error": "NxDomain" },
+    { "id": "rcode-4", "rcode": 4, "status": "NOTIMP", "error": "ResolverFailure" },
+    { "id": "rcode-5", "rcode": 5, "status": "REFUSED", "error": "ResolverFailure" },
+    { "id": "rcode-6", "rcode": 6, "status": "OTHER", "error": "ResolverFailure" },
+    { "id": "rcode-9", "rcode": 9, "status": "OTHER", "error": "ResolverFailure" },
+    { "id": "rcode-15", "rcode": 15, "status": "OTHER", "error": "ResolverFailure" }
+  ],
+  "conditions": [
+    { "id": "invalid-domain", "condition": "domain fails §2.1 validation", "error": "InvalidDomain", "network_io": false },
+    { "id": "invalid-ip", "condition": "reverse() argument is not an IP address", "error": "InvalidIpAddress", "network_io": false },
+    { "id": "unsupported-type", "condition": "requested record type is outside §2.3", "error": "UnsupportedRecordType", "network_io": false },
+    { "id": "timeout", "condition": "no usable reply within `timeout` on every attempt", "error": "Timeout", "network_io": true },
+    { "id": "socket-failure", "condition": "socket cannot be created, bound, or connected", "error": "ResolverFailure", "network_io": true },
+    { "id": "malformed-reply", "condition": "reply is shorter than a header, ends mid-record, or contains a compression loop", "error": "ResolverFailure", "network_io": true },
+    { "id": "id-mismatch", "condition": "reply transaction ID differs from the query", "error": "ResolverFailure", "network_io": true, "note": "The reply is discarded and the attempt retried; the error surfaces only once attempts are exhausted." },
+    { "id": "question-mismatch", "condition": "reply question section differs from the query", "error": "ResolverFailure", "network_io": true, "note": "Discarded and retried, as above." },
+    { "id": "tcp-fallback-failure", "condition": "TC=1 reply followed by a failed TCP attempt", "error": "ResolverFailure", "network_io": true }
+  ],
+  "non_errors": [
+    { "id": "nodata", "condition": "NOERROR with zero answer records", "result": "empty Response, status NOERROR" },
+    { "id": "reverse-no-ptr", "condition": "reverse() finds no PTR record, including NXDOMAIN on the ARPA name", "result": "ReverseResult with hostname null and empty hostnames" },
+    { "id": "spf-absent", "condition": "no TXT record starting with v=spf1", "result": "null" },
+    { "id": "dmarc-absent", "condition": "no DMARC record, including NXDOMAIN on _dmarc.<domain>", "result": "null" },
+    { "id": "dkim-absent", "condition": "no DKIM record, including NXDOMAIN on <selector>._domainkey.<domain>", "result": "null" },
+    { "id": "exists-nxdomain", "condition": "exists() receives NXDOMAIN", "result": "false" },
+    { "id": "has-nxdomain", "condition": "has() receives NXDOMAIN", "result": "false" },
+    { "id": "propagation-resolver-failure", "condition": "one or more resolvers fail during propagation()", "result": "per-resolver error recorded; propagation() itself does not raise" }
+  ],
+  "propagating_errors": [
+    { "id": "exists-timeout", "condition": "exists() times out", "error": "Timeout", "note": "A broken resolver is not evidence that a name is absent." },
+    { "id": "exists-servfail", "condition": "exists() receives SERVFAIL", "error": "ServFail" },
+    { "id": "has-timeout", "condition": "has() times out", "error": "Timeout" },
+    { "id": "has-servfail", "condition": "has() receives SERVFAIL", "error": "ServFail" }
+  ],
+  "multi_type": [
+    { "id": "all-nxdomain", "condition": "every type in a multi-type lookup returns NXDOMAIN", "error": "NxDomain" },
+    { "id": "some-nxdomain", "condition": "at least one type returns NOERROR", "result": "successful Response containing the answers that were found; status NOERROR" },
+    { "id": "some-transport-failure", "condition": "some types fail at transport level while others succeed", "result": "successful Response with the failures dropped" },
+    { "id": "all-transport-failure", "condition": "every type fails at transport level", "error": "first error raised, in requested-type order" }
+  ]
+}

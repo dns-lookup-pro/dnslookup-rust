@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "description": "Record `value` presentation strings, asserted directly from parsed fields rather than from a wire packet. See SPEC.md §5. Each case constructs a record of `type` with `fields` and expects `value`.",
+  "cases": [
+    { "id": "a", "type": "A", "fields": { "address": "93.184.216.34" }, "value": "93.184.216.34" },
+    { "id": "aaaa", "type": "AAAA", "fields": { "address": "2606:4700:4700::1111" }, "value": "2606:4700:4700::1111" },
+
+    { "id": "cname", "type": "CNAME", "fields": { "target": "example.com" }, "value": "example.com" },
+    { "id": "ns", "type": "NS", "fields": { "target": "a.iana-servers.net" }, "value": "a.iana-servers.net" },
+    { "id": "ptr", "type": "PTR", "fields": { "target": "dns.google" }, "value": "dns.google" },
+    { "id": "cname-root", "type": "CNAME", "fields": { "target": "" }, "value": "" },
+
+    { "id": "mx", "type": "MX", "fields": { "priority": 10, "target": "mail.example.com" }, "value": "10 mail.example.com" },
+    { "id": "mx-priority-zero", "type": "MX", "fields": { "priority": 0, "target": "mail.example.com" }, "value": "0 mail.example.com" },
+    { "id": "mx-null", "type": "MX", "fields": { "priority": 0, "target": "" }, "value": "0 ." },
+    { "id": "mx-max-priority", "type": "MX", "fields": { "priority": 65535, "target": "mail.example.com" }, "value": "65535 mail.example.com" },
+
+    { "id": "txt", "type": "TXT", "fields": { "chunks": ["v=spf1 -all"] }, "value": "v=spf1 -all", "text": "v=spf1 -all" },
+    { "id": "txt-joined", "type": "TXT", "fields": { "chunks": ["abc", "def"] }, "value": "abcdef", "text": "abcdef" },
+    { "id": "txt-empty", "type": "TXT", "fields": { "chunks": [""] }, "value": "", "text": "" },
+    { "id": "txt-no-chunks", "type": "TXT", "fields": { "chunks": [] }, "value": "", "text": "" },
+    { "id": "txt-preserves-inner-spaces", "type": "TXT", "fields": { "chunks": ["a ", " b"] }, "value": "a  b", "text": "a  b" },
+
+    {
+      "id": "soa",
+      "type": "SOA",
+      "fields": { "mname": "ns.icann.org", "rname": "noc.dns.icann.org", "serial": 2022091303, "refresh": 7200, "retry": 3600, "expire": 1209600, "minimum": 3600 },
+      "value": "ns.icann.org noc.dns.icann.org 2022091303 7200 3600 1209600 3600"
+    },
+    {
+      "id": "soa-unsigned-serial",
+      "type": "SOA",
+      "fields": { "mname": "ns1.example.com", "rname": "hostmaster.example.com", "serial": 4294967295, "refresh": 7200, "retry": 3600, "expire": 1209600, "minimum": 300 },
+      "value": "ns1.example.com hostmaster.example.com 4294967295 7200 3600 1209600 300"
+    },
+
+    { "id": "srv", "type": "SRV", "fields": { "priority": 10, "weight": 60, "port": 5060, "target": "sip.example.com" }, "value": "10 60 5060 sip.example.com" },
+    { "id": "srv-zero-weight", "type": "SRV", "fields": { "priority": 0, "weight": 0, "port": 443, "target": "svc.example.com" }, "value": "0 0 443 svc.example.com" },
+    { "id": "srv-root-target", "type": "SRV", "fields": { "priority": 0, "weight": 0, "port": 0, "target": "" }, "value": "0 0 0 " },
+
+    { "id": "caa-issue", "type": "CAA", "fields": { "flags": 0, "tag": "issue", "caa_value": "letsencrypt.org" }, "value": "0 issue \"letsencrypt.org\"" },
+    { "id": "caa-issuewild", "type": "CAA", "fields": { "flags": 0, "tag": "issuewild", "caa_value": ";" }, "value": "0 issuewild \";\"" },
+    { "id": "caa-critical-flag", "type": "CAA", "fields": { "flags": 128, "tag": "iodef", "caa_value": "mailto:security@example.com" }, "value": "128 iodef \"mailto:security@example.com\"" },
+    { "id": "caa-tag-lowercased", "type": "CAA", "fields": { "flags": 0, "tag": "ISSUE", "caa_value": "ca.example.net" }, "value": "0 issue \"ca.example.net\"" },
+    { "id": "caa-escapes-quote", "type": "CAA", "fields": { "flags": 0, "tag": "issue", "caa_value": "ca.example.net; account=\"x\"" }, "value": "0 issue \"ca.example.net; account=\\\"x\\\"\"" },
+    { "id": "caa-escapes-backslash", "type": "CAA", "fields": { "flags": 0, "tag": "issue", "caa_value": "a\\b" }, "value": "0 issue \"a\\\\b\"" },
+    { "id": "caa-empty-value", "type": "CAA", "fields": { "flags": 0, "tag": "issue", "caa_value": "" }, "value": "0 issue \"\"" }
+  ]
+}

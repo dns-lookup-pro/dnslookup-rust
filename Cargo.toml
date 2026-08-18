@@ -1,0 +1,37 @@
+[package]
+name = "dns-lookup-pro"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.70"
+authors = ["DNS Lookup Pro <support@dnslookup.pro>"]
+license = "MIT"
+description = "DNS lookup SDK: normalized records, custom resolvers, reverse lookup, SPF/DMARC/DKIM helpers and propagation checks."
+repository = "https://github.com/dns-lookup-pro/dnslookup-rust"
+homepage = "https://github.com/dns-lookup-pro/dnslookup-rust"
+documentation = "https://docs.rs/dns-lookup-pro"
+readme = "README.md"
+keywords = ["dns", "resolver", "mx", "spf", "propagation"]
+categories = ["network-programming"]
+include = ["src/**/*", "spec/**/*", "README.md", "LICENSE", "CHANGELOG.md"]
+
+[dependencies]
+# None. The wire protocol, punycode conversion and every helper are implemented
+# against the standard library.
+
+[dev-dependencies]
+# Reading the specification's JSON vectors. A dev-dependency only: nothing a
+# consumer of this crate has to build.
+serde_json = "1"
+
+[features]
+default = []
+# Tests that query live public resolvers. Off by default so `cargo test` is
+# offline and deterministic.
+network-tests = []
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = "warn"

@@ -1,0 +1,263 @@
+{
+  "version": 1,
+  "description": "SPF, DMARC and DKIM parsing from TXT record text. See SPEC.md §3.7–3.9. Each case supplies the `text` value of every TXT record returned for the relevant name, in wire order; the implementation must produce `expect` (null when no matching record exists).",
+  "spf": [
+    {
+      "id": "spf-basic",
+      "txt": ["v=spf1 include:_spf.google.com ~all"],
+      "expect": {
+        "record": "v=spf1 include:_spf.google.com ~all",
+        "mechanisms": ["include:_spf.google.com", "~all"],
+        "all": "~all",
+        "count": 1
+      }
+    },
+    {
+      "id": "spf-multiple-mechanisms",
+      "txt": ["v=spf1 ip4:192.0.2.0/24 ip6:2001:db8::/32 a mx include:_spf.example.net -all"],
+      "expect": {
+        "record": "v=spf1 ip4:192.0.2.0/24 ip6:2001:db8::/32 a mx include:_spf.example.net -all",
+        "mechanisms": ["ip4:192.0.2.0/24", "ip6:2001:db8::/32", "a", "mx", "include:_spf.example.net", "-all"],
+        "all": "-all",
+        "count": 1
+      }
+    },
+    {
+      "id": "spf-ignores-other-txt",
+      "txt": ["google-site-verification=abc123", "v=spf1 mx -all", "MS=ms12345"],
+      "expect": {
+        "record": "v=spf1 mx -all",
+        "mechanisms": ["mx", "-all"],
+        "all": "-all",
+        "count": 1
+      }
+    },
+    {
+      "id": "spf-case-insensitive-prefix",
+      "txt": ["V=SPF1 mx ?all"],
+      "expect": {
+        "record": "V=SPF1 mx ?all",
+        "mechanisms": ["mx", "?all"],
+        "all": "?all",
+        "count": 1
+      }
+    },
+    {
+      "id": "spf-extra-whitespace",
+      "txt": ["v=spf1   a    mx     +all"],
+      "expect": {
+        "record": "v=spf1   a    mx     +all",
+        "mechanisms": ["a", "mx", "+all"],
+        "all": "+all",
+        "count": 1
+      }
+    },
+    {
+      "id": "spf-no-all",
+      "txt": ["v=spf1 include:_spf.example.net"],
+      "expect": {
+        "record": "v=spf1 include:_spf.example.net",
+        "mechanisms": ["include:_spf.example.net"],
+        "all": null,
+        "count": 1
+      }
+    },
+    {
+      "id": "spf-redirect-no-all",
+      "txt": ["v=spf1 redirect=_spf.example.net"],
+      "expect": {
+        "record": "v=spf1 redirect=_spf.example.net",
+        "mechanisms": ["redirect=_spf.example.net"],
+        "all": null,
+        "count": 1
+      }
+    },
+    {
+      "id": "spf-bare-version",
+      "txt": ["v=spf1"],
+      "expect": { "record": "v=spf1", "mechanisms": [], "all": null, "count": 1 }
+    },
+    {
+      "id": "spf-duplicate-records",
+      "txt": ["v=spf1 a -all", "v=spf1 mx ~all"],
+      "expect": {
+        "record": "v=spf1 a -all",
+        "mechanisms": ["a", "-all"],
+        "all": "-all",
+        "count": 2
+      }
+    },
+    {
+      "id": "spf-absent",
+      "txt": ["google-site-verification=abc123"],
+      "expect": null
+    },
+    {
+      "id": "spf-no-txt-at-all",
+      "txt": [],
+      "expect": null
+    },
+    {
+      "id": "spf-not-a-prefix-match",
+      "txt": ["not v=spf1 a -all"],
+      "expect": null
+    },
+    {
+      "id": "spf-spf2-is-not-spf1",
+      "txt": ["spf2.0/pra include:_spf.example.net"],
+      "expect": null
+    }
+  ],
+  "dmarc": [
+    {
+      "id": "dmarc-basic",
+      "txt": ["v=DMARC1; p=reject; rua=mailto:dmarc@example.com"],
+      "expect": {
+        "record": "v=DMARC1; p=reject; rua=mailto:dmarc@example.com",
+        "tags": { "v": "DMARC1", "p": "reject", "rua": "mailto:dmarc@example.com" },
+        "policy": "reject"
+      }
+    },
+    {
+      "id": "dmarc-full",
+      "txt": ["v=DMARC1; p=quarantine; sp=none; pct=50; adkim=s; aspf=r; rua=mailto:a@example.com,mailto:b@example.com; ruf=mailto:f@example.com; fo=1"],
+      "expect": {
+        "record": "v=DMARC1; p=quarantine; sp=none; pct=50; adkim=s; aspf=r; rua=mailto:a@example.com,mailto:b@example.com; ruf=mailto:f@example.com; fo=1",
+        "tags": {
+          "v": "DMARC1",
+          "p": "quarantine",
+          "sp": "none",
+          "pct": "50",
+          "adkim": "s",
+          "aspf": "r",
+          "rua": "mailto:a@example.com,mailto:b@example.com",
+          "ruf": "mailto:f@example.com",
+          "fo": "1"
+        },
+        "policy": "quarantine"
+      }
+    },
+    {
+      "id": "dmarc-no-trailing-semicolon",
+      "txt": ["v=DMARC1;p=none"],
+      "expect": {
+        "record": "v=DMARC1;p=none",
+        "tags": { "v": "DMARC1", "p": "none" },
+        "policy": "none"
+      }
+    },
+    {
+      "id": "dmarc-trailing-semicolon",
+      "txt": ["v=DMARC1; p=none;"],
+      "expect": {
+        "record": "v=DMARC1; p=none;",
+        "tags": { "v": "DMARC1", "p": "none" },
+        "policy": "none"
+      }
+    },
+    {
+      "id": "dmarc-uppercase-tag-keys",
+      "txt": ["v=DMARC1; P=reject; RUA=mailto:x@example.com"],
+      "expect": {
+        "record": "v=DMARC1; P=reject; RUA=mailto:x@example.com",
+        "tags": { "v": "DMARC1", "p": "reject", "rua": "mailto:x@example.com" },
+        "policy": "reject"
+      }
+    },
+    {
+      "id": "dmarc-value-contains-equals",
+      "txt": ["v=DMARC1; p=none; rua=mailto:d@example.com!10m; x=a=b"],
+      "expect": {
+        "record": "v=DMARC1; p=none; rua=mailto:d@example.com!10m; x=a=b",
+        "tags": { "v": "DMARC1", "p": "none", "rua": "mailto:d@example.com!10m", "x": "a=b" },
+        "policy": "none"
+      }
+    },
+    {
+      "id": "dmarc-no-policy-tag",
+      "txt": ["v=DMARC1; rua=mailto:d@example.com"],
+      "expect": {
+        "record": "v=DMARC1; rua=mailto:d@example.com",
+        "tags": { "v": "DMARC1", "rua": "mailto:d@example.com" },
+        "policy": null
+      }
+    },
+    {
+      "id": "dmarc-absent",
+      "txt": ["some other record"],
+      "expect": null
+    },
+    {
+      "id": "dmarc-nxdomain",
+      "txt": [],
+      "nxdomain": true,
+      "expect": null
+    }
+  ],
+  "dkim": [
+    {
+      "id": "dkim-basic",
+      "selector": "default",
+      "txt": ["v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC"],
+      "expect": {
+        "selector": "default",
+        "record": "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC",
+        "tags": { "v": "DKIM1", "k": "rsa", "p": "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC" }
+      }
+    },
+    {
+      "id": "dkim-no-version-tag",
+      "selector": "s1",
+      "txt": ["k=rsa; p=MIGfMA0GCS"],
+      "expect": {
+        "selector": "s1",
+        "record": "k=rsa; p=MIGfMA0GCS",
+        "tags": { "k": "rsa", "p": "MIGfMA0GCS" }
+      }
+    },
+    {
+      "id": "dkim-revoked-empty-p",
+      "selector": "old",
+      "txt": ["v=DKIM1; p="],
+      "expect": {
+        "selector": "old",
+        "record": "v=DKIM1; p=",
+        "tags": { "v": "DKIM1", "p": "" }
+      }
+    },
+    {
+      "id": "dkim-base64-with-equals-padding",
+      "selector": "google",
+      "txt": ["v=DKIM1; k=rsa; p=MIIBIjANBgkq=="],
+      "expect": {
+        "selector": "google",
+        "record": "v=DKIM1; k=rsa; p=MIIBIjANBgkq==",
+        "tags": { "v": "DKIM1", "k": "rsa", "p": "MIIBIjANBgkq==" }
+      }
+    },
+    {
+      "id": "dkim-no-p-tag",
+      "selector": "default",
+      "txt": ["v=DKIM1; k=rsa"],
+      "expect": null
+    },
+    {
+      "id": "dkim-absent",
+      "selector": "default",
+      "txt": [],
+      "nxdomain": true,
+      "expect": null
+    }
+  ],
+  "query_names": {
+    "description": "The name each helper must query, given a domain (and selector for DKIM).",
+    "cases": [
+      { "id": "dmarc-name", "helper": "dmarc", "domain": "example.com", "query_name": "_dmarc.example.com" },
+      { "id": "dmarc-name-idn", "helper": "dmarc", "domain": "日本語.jp", "query_name": "_dmarc.xn--wgv71a119e.jp" },
+      { "id": "dkim-name", "helper": "dkim", "domain": "example.com", "selector": "default", "query_name": "default._domainkey.example.com" },
+      { "id": "dkim-name-dotted-selector", "helper": "dkim", "domain": "example.com", "selector": "20230601.gappssmtp", "query_name": "20230601.gappssmtp._domainkey.example.com" },
+      { "id": "dkim-name-uppercase-selector", "helper": "dkim", "domain": "example.com", "selector": "Default", "query_name": "default._domainkey.example.com" },
+      { "id": "spf-name", "helper": "spf", "domain": "example.com", "query_name": "example.com" }
+    ]
+  }
+}

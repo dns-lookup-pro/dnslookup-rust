@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "description": "Propagation aggregation. See SPEC.md §3.14. Each case gives the per-resolver observations a client obtained (already reduced to record `value` strings, unsorted, exactly as they came off the wire) and the aggregate the implementation must compute. `observations` is keyed by preset name; the output `resolvers` array must always be ordered cloudflare, google, quad9, opendns, adguard.",
+  "cases": [
+    {
+      "id": "all-agree-single-value",
+      "observations": {
+        "cloudflare": { "status": "NOERROR", "answer": ["93.184.216.34"] },
+        "google": { "status": "NOERROR", "answer": ["93.184.216.34"] },
+        "quad9": { "status": "NOERROR", "answer": ["93.184.216.34"] },
+        "opendns": { "status": "NOERROR", "answer": ["93.184.216.34"] },
+        "adguard": { "status": "NOERROR", "answer": ["93.184.216.34"] }
+      },
+      "expect": { "consistent": true, "expected": ["93.184.216.34"], "succeeded": 5, "agreement": 5 }
+    },
+    {
+      "id": "order-differs-still-consistent",
+      "description": "Round-robin answers arrive in different orders; sorting makes them equal.",
+      "observations": {
+        "cloudflare": { "status": "NOERROR", "answer": ["1.1.1.2", "1.1.1.1"] },
+        "google": { "status": "NOERROR", "answer": ["1.1.1.1", "1.1.1.2"] },
+        "quad9": { "status": "NOERROR", "answer": ["1.1.1.2", "1.1.1.1"] },
+        "opendns": { "status": "NOERROR", "answer": ["1.1.1.1", "1.1.1.2"] },
+        "adguard": { "status": "NOERROR", "answer": ["1.1.1.1", "1.1.1.2"] }
+      },
+      "expect": { "consistent": true, "expected": ["1.1.1.1", "1.1.1.2"], "succeeded": 5, "agreement": 5 }
+    },
+    {
+      "id": "mid-propagation",
+      "description": "Three resolvers have the new address, two still serve the old one.",
+      "observations": {
+        "cloudflare": { "status": "NOERROR", "answer": ["203.0.113.10"] },
+        "google": { "status": "NOERROR", "answer": ["203.0.113.10"] },
+        "quad9": { "status": "NOERROR", "answer": ["198.51.100.5"] },
+        "opendns": { "status": "NOERROR", "answer": ["203.0.113.10"] },
+        "adguard": { "status": "NOERROR", "answer": ["198.51.100.5"] }
+      },
+      "expect": { "consistent": false, "expected": ["203.0.113.10"], "succeeded": 5, "agreement": 3 }
+    },
+    {
+      "id": "uniform-nxdomain-is-consistent",
+      "description": "NXDOMAIN is a successful observation, so a uniformly missing name is consistent with an empty answer.",
+      "observations": {
+        "cloudflare": { "status": "NXDOMAIN", "answer": [] },
+        "google": { "status": "NXDOMAIN", "answer": [] },
+        "quad9": { "status": "NXDOMAIN", "answer": [] },
+        "opendns": { "status": "NXDOMAIN", "answer": [] },
+        "adguard": { "status": "NXDOMAIN", "answer": [] }
+      },
+      "expect": { "consistent": true, "expected": [], "succeeded": 5, "agreement": 5 }
+    },
+    {
+      "id": "nxdomain-vs-answer",
+      "description": "A name that exists at four resolvers and not at the fifth is inconsistent.",
+      "observations": {
+        "cloudflare": { "status": "NOERROR", "answer": ["203.0.113.10"] },
+        "google": { "status": "NOERROR", "answer": ["203.0.113.10"] },
+        "quad9": { "status": "NXDOMAIN", "answer": [] },
+        "opendns": { "status": "NOERROR", "answer": ["203.0.113.10"] },
+        "adguard": { "status": "NOERROR", "answer": ["203.0.113.10"] }
+      },
+      "expect": { "consistent": false, "expected": ["203.0.113.10"], "succeeded": 5, "agreement": 4 }
+    },
+    {
+      "id": "one-timeout-rest-agree",
+      "description": "A failed resolver is excluded from the vote entirely and does not break consistency.",
+      "observations": {
+        "cloudflare": { "status": "NOERROR", "answer": ["93.184.216.34"] },
+        "google": { "status": "NOERROR", "answer": ["93.184.216.34"] },
+        "quad9": { "status": "TIMEOUT", "answer": [], "error": "Timeout" },
+        "opendns": { "status": "NOERROR", "answer": ["93.184.216.34"] },
+        "adguard": { "status": "NOERROR", "answer": ["93.184.216.34"] }
+      },
+      "expect": { "consistent": true, "expected": ["93.184.216.34"], "succeeded": 4, "agreement": 4 }
+    },
+    {
+      "id": "single-success-is-not-consistent",
+      "description": "One successful observation is not evidence of agreement.",
+      "observations": {
+        "cloudflare": { "status": "NOERROR", "answer": ["93.184.216.34"] },
+        "google": { "status": "TIMEOUT", "answer": [], "error": "Timeout" },
+        "quad9": { "status": "TIMEOUT", "answer": [], "error": "Timeout" },
+        "opendns": { "status": "SERVFAIL", "answer": [], "error": "ServFail" },
+        "adguard": { "status": "TIMEOUT", "answer": [], "error": "Timeout" }
+      },
+      "expect": { "consistent": false, "expected": ["93.184.216.34"], "succeeded": 1, "agreement": 1 }
+    },
+    {
+      "id": "all-fail",
+      "description": "No successful observation: expected is empty and the result is inconsistent, but nothing is raised.",
+      "observations": {
+        "cloudflare": { "status": "TIMEOUT", "answer": [], "error": "Timeout" },
+        "google": { "status": "TIMEOUT", "answer": [], "error": "Timeout" },
+        "quad9": { "status": "TIMEOUT", "answer": [], "error": "Timeout" },
+        "opendns": { "status": "TIMEOUT", "answer": [], "error": "Timeout" },
+        "adguard": { "status": "TIMEOUT", "answer": [], "error": "Timeout" }
+      },
+      "expect": { "consistent": false, "expected": [], "succeeded": 0, "agreement": 0 }
+    },
+    {
+      "id": "tie-broken-lexicographically",
+      "description": "Two answer sets each have two votes; the lexicographically smaller joined form wins so the result is deterministic.",
+      "observations": {
+        "cloudflare": { "status": "NOERROR", "answer": ["203.0.113.10"] },
+        "google": { "status": "NOERROR", "answer": ["198.51.100.5"] },
+        "quad9": { "status": "NOERROR", "answer": ["203.0.113.10"] },
+        "opendns": { "status": "NOERROR", "answer": ["198.51.100.5"] },
+        "adguard": { "status": "TIMEOUT", "answer": [], "error": "Timeout" }
+      },
+      "expect": { "consistent": false, "expected": ["198.51.100.5"], "succeeded": 4, "agreement": 2 }
+    },
+    {
+      "id": "tie-empty-set-sorts-first",
+      "description": "An empty answer set joins to the empty string, which sorts before any value.",
+      "observations": {
+        "cloudflare": { "status": "NXDOMAIN", "answer": [] },
+        "google": { "status": "NOERROR", "answer": ["203.0.113.10"] },
+        "quad9": { "status": "NXDOMAIN", "answer": [] },
+        "opendns": { "status": "NOERROR", "answer": ["203.0.113.10"] },
+        "adguard": { "status": "TIMEOUT", "answer": [], "error": "Timeout" }
+      },
+      "expect": { "consistent": false, "expected": [], "succeeded": 4, "agreement": 2 }
+    },
+    {
+      "id": "mx-values-compared-as-presentation-strings",
+      "description": "Non-address types are compared through their `value` presentation, priority included.",
+      "observations": {
+        "cloudflare": { "status": "NOERROR", "answer": ["20 mx2.example.net", "10 mx1.example.net"] },
+        "google": { "status": "NOERROR", "answer": ["10 mx1.example.net", "20 mx2.example.net"] },
+        "quad9": { "status": "NOERROR", "answer": ["10 mx1.example.net", "20 mx2.example.net"] },
+        "opendns": { "status": "NOERROR", "answer": ["10 mx1.example.net", "20 mx2.example.net"] },
+        "adguard": { "status": "NOERROR", "answer": ["10 mx1.example.net", "30 mx3.example.net"] }
+      },
+      "expect": { "consistent": false, "expected": ["10 mx1.example.net", "20 mx2.example.net"], "succeeded": 5, "agreement": 4 }
+    },
+    {
+      "id": "nodata-uniform",
+      "description": "NOERROR with no records everywhere is consistent and empty — the type simply is not configured.",
+      "observations": {
+        "cloudflare": { "status": "NOERROR", "answer": [] },
+        "google": { "status": "NOERROR", "answer": [] },
+        "quad9": { "status": "NOERROR", "answer": [] },
+        "opendns": { "status": "NOERROR", "answer": [] },
+        "adguard": { "status": "NOERROR", "answer": [] }
+      },
+      "expect": { "consistent": true, "expected": [], "succeeded": 5, "agreement": 5 }
+    },
+    {
+      "id": "duplicate-values-preserved",
+      "description": "Duplicates are not collapsed; a resolver returning a value twice does not match one returning it once.",
+      "observations": {
+        "cloudflare": { "status": "NOERROR", "answer": ["1.2.3.4", "1.2.3.4"] },
+        "google": { "status": "NOERROR", "answer": ["1.2.3.4"] },
+        "quad9": { "status": "NOERROR", "answer": ["1.2.3.4"] },
+        "opendns": { "status": "NOERROR", "answer": ["1.2.3.4"] },
+        "adguard": { "status": "NOERROR", "answer": ["1.2.3.4"] }
+      },
+      "expect": { "consistent": false, "expected": ["1.2.3.4"], "succeeded": 5, "agreement": 4 }
+    }
+  ]
+}
